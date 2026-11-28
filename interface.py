@@ -1,1754 +1,354 @@
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk, filedialog
-import math
+from tkinter import messagebox, ttk
 
-from grafo import Grafo
-from prim import Prim
-from dsatur import DSATUR
-from astar import AStar
-from mapa_parana import carregar_mapa_parana
-from carregador_grafo import carregar_grafo_arquivo
+from grafo_pcv import criar_grafo_pcv, DEPOSITO
+from algoritmo_genetico import AlgoritmoGenetico
+
+
+# posicao do peso ao longo da aresta (0.5 = no meio). ajustado em algumas
+# arestas so para os numeros nao ficarem um em cima do outro no desenho
+POSICAO_PESO = {(2, 12): 0.35, (4, 14): 0.72, (1, 13): 0.6}
+
+RAIO_VERTICE = 16
 
 
 class Interface:
 
     def __init__(self):
 
-        self.grafo = Grafo(direcionado=False)
+        self.grafo = criar_grafo_pcv()
+        self.ag = None
 
         self.janela = tk.Tk()
-
-        self.janela.title("Sistema de Grafos")
-        self.janela.geometry("700x700")
-        self.janela.resizable(False, False)
+        self.janela.title("T3 Grafos - Algoritmo Genetico no Problema do Caixeiro Viajante")
 
         self.criar_interface()
+        self.desenhar_grafo()
 
+
+    # ---------------- MONTAGEM DA TELA ----------------
 
     def criar_interface(self):
 
-      
-        titulo = tk.Label(
-            self.janela,
-            text="SISTEMA DE GRAFOS",
-            font=("Arial", 20, "bold")
-        )
-
-        titulo.pack(pady=20)
-
-        subtitulo = tk.Label(
-            self.janela,
-            text="Trabalho de Teoria dos Grafos",
-            font=("Arial", 11)
-        )
-
-        subtitulo.pack()
-
-
-        moldura = tk.Frame(
-            self.janela,
-            bd=2,
-            relief="groove"
-        )
-
-        moldura.pack(
-            padx=40,
-            pady=25,
-            fill="both",
-            expand=True
-        )
-
-
-
-        self.criar_botao(
-            moldura,
-            "1 - Inserir vertice",
-            self.inserir_vertice
-        )
-
-        self.criar_botao(
-            moldura,
-            "2 - Inserir arco",
-            self.inserir_arco
-        )
-
-        self.criar_botao(
-            moldura,
-            "3 - Remover vertice",
-            self.remover_vertice
-        )
-
-        self.criar_botao(
-            moldura,
-            "4 - Remover arco",
-            self.remover_arco
-        )
-
-        self.criar_botao(
-            moldura,
-            "5 - Mostrar matriz de adjacencia",
-            self.mostrar_matriz_adjacencia
-        )
-
-        self.criar_botao(
-            moldura,
-            "6 - Mostrar matriz de incidencia",
-            self.mostrar_matriz_incidencia
-        )
-
-        self.criar_botao(
-            moldura,
-            "7 - Executar Prim",
-            self.executar_prim
-        )
-
-        self.criar_botao(
-            moldura,
-            "8 - Mostrar informacoes do grafo",
-            self.mostrar_grafo
-        )
-
-        self.criar_botao(
-            moldura,
-            "9 - Executar DSATUR",
-            self.executar_dsatur
-        )
-
-        self.criar_botao(
-            moldura,
-            "10 - Carregar grafo de arquivo",
-            self.carregar_grafo
-        )
-
-        self.criar_botao(
-            moldura,
-            "11 - Carregar mapa do Parana",
-            self.carregar_parana
-        )
-
-        self.criar_botao(
-            moldura,
-            "12 - Executar A*",
-            self.executar_astar
-        )
-
-        self.criar_botao(
-            moldura,
-            "13 - Sair",
-            self.sair
-        )
-
-
-    def criar_botao(self, moldura, texto, comando):
-
-        botao = tk.Button(
-            moldura,
-            text=texto,
-            command=comando,
-            width=40,
-            height=1
-        )
-
-        botao.pack(pady=4)
-
-
-
-    def inserir_vertice(self):
-
-        id_vertice = simpledialog.askstring(
-            "Inserir vertice",
-            "Digite o ID do vertice:"
-        )
-
-        if not id_vertice:
-            return
-
-
-        informar_coordenadas = messagebox.askyesno(
-            "Coordenadas geograficas",
-            "Deseja informar latitude e longitude?\n\n"
-            "As coordenadas sao necessarias caso "
-            "o vertice seja utilizado no algoritmo A*."
-        )
-
-
-        latitude = None
-        longitude = None
-
-
-        if informar_coordenadas:
-
-            latitude = simpledialog.askfloat(
-                "Latitude",
-                "Digite a latitude do vertice:"
-            )
-
-            if latitude is None:
-                return
-
-
-            longitude = simpledialog.askfloat(
-                "Longitude",
-                "Digite a longitude do vertice:"
-            )
-
-            if longitude is None:
-                return
-
-
-            if latitude < -90 or latitude > 90:
-
-                messagebox.showerror(
-                    "Erro",
-                    "A latitude deve estar entre -90 e 90."
-                )
-
-                return
-
-
-            if longitude < -180 or longitude > 180:
-
-                messagebox.showerror(
-                    "Erro",
-                    "A longitude deve estar entre -180 e 180."
-                )
-
-                return
-
-
-        try:
-
-            self.grafo.inserir_vertice(
-                id_vertice,
-                latitude,
-                longitude
-            )
-
-
-            if informar_coordenadas:
-
-                mensagem = (
-                    f"Vertice '{id_vertice}' inserido.\n\n"
-                    f"Latitude: {latitude}\n"
-                    f"Longitude: {longitude}"
-                )
-
-            else:
-
-                mensagem = (
-                    f"Vertice '{id_vertice}' inserido."
-                )
-
-
-            messagebox.showinfo(
-                "Sucesso",
-                mensagem
-            )
-
-
-        except ValueError as erro:
-
-            messagebox.showerror(
-                "Erro",
-                str(erro)
-            )
-
-
- 
-    def inserir_arco(self):
-
-        id_arco = simpledialog.askstring(
-            "Inserir arco",
-            "Digite o ID do arco:"
-        )
-
-        if not id_arco:
-            return
-
-
-        origem = simpledialog.askstring(
-            "Inserir arco",
-            "Digite o vertice de origem:"
-        )
-
-        if not origem:
-            return
-
-
-        destino = simpledialog.askstring(
-            "Inserir arco",
-            "Digite o vertice de destino:"
-        )
-
-        if not destino:
-            return
-
-
-        peso = simpledialog.askfloat(
-            "Inserir arco",
-            "Digite o peso:"
-        )
-
-        if peso is None:
-            return
-
-
-        try:
-
-            self.grafo.inserir_arco(
-                id_arco,
-                origem,
-                destino,
-                peso
-            )
-
-            messagebox.showinfo(
-                "Sucesso",
-                f"Arco '{id_arco}' inserido."
-            )
-
-        except ValueError as erro:
-
-            messagebox.showerror(
-                "Erro",
-                str(erro)
-            )
-
-
-
-    def remover_vertice(self):
-
-        id_vertice = simpledialog.askstring(
-            "Remover vertice",
-            "Digite o ID do vertice:"
-        )
-
-        if not id_vertice:
-            return
-
-
-        try:
-
-            self.grafo.remover_vertice(
-                id_vertice
-            )
-
-            messagebox.showinfo(
-                "Sucesso",
-                f"Vertice '{id_vertice}' removido."
-            )
-
-        except ValueError as erro:
-
-            messagebox.showerror(
-                "Erro",
-                str(erro)
-            )
-
-
-
-    def remover_arco(self):
-
-        id_arco = simpledialog.askstring(
-            "Remover arco",
-            "Digite o ID do arco:"
-        )
-
-        if not id_arco:
-            return
-
-
-        try:
-
-            self.grafo.remover_arco(
-                id_arco
-            )
-
-            messagebox.showinfo(
-                "Sucesso",
-                f"Arco '{id_arco}' removido."
-            )
-
-        except ValueError as erro:
-
-            messagebox.showerror(
-                "Erro",
-                str(erro)
-            )
-
-
-    def mostrar_matriz_adjacencia(self):
-
-        texto = self.grafo.texto_matriz_adjacencia()
-
-        messagebox.showinfo(
-            "Matriz de adjacencia",
-            texto
-        )
-
-
-    def mostrar_matriz_incidencia(self):
-
-        texto = self.grafo.texto_matriz_incidencia()
-
-        messagebox.showinfo(
-            "Matriz de incidencia",
-            texto
-        )
-
-
-    def executar_prim(self):
-
-        if self.grafo.direcionado:
-
-            messagebox.showerror(
-                "Erro",
-                "O algoritmo de Prim funciona "
-                "em grafos nao direcionados."
-            )
-
-            return
-
-
-        if not self.grafo.vertices:
-
-            messagebox.showerror(
-                "Erro",
-                "O grafo nao possui vertices."
-            )
-
-            return
-
-
-        inicio = simpledialog.askstring(
-            "Algoritmo de Prim",
-            "Digite o vertice inicial:"
-        )
-
-        if not inicio:
-            return
-
-
-        prim = Prim(
-            self.grafo
-        )
-
-
-        try:
-
-            resultado = prim.executar(
-                inicio
-            )
-
-        except ValueError as erro:
-
-            messagebox.showerror(
-                "Erro",
-                str(erro)
-            )
-
-            return
-
-
-        if resultado:
-
-            texto = "ARVORE GERADORA MINIMA\n\n"
-
-
-            for arco in prim.agm:
-
-                texto += (
-                    f"{arco.id}: "
-                    f"{arco.orig} -- "
-                    f"{arco.dest} "
-                    f"| peso = {arco.val}\n"
-                )
-
-
-            texto += (
-                f"\nCusto total da AGM: "
-                f"{prim.custo}"
-            )
-
-
-            messagebox.showinfo(
-                "Resultado do Prim",
-                texto
-            )
-
-
-        else:
-
-            messagebox.showerror(
-                "Erro",
-                "Nao foi possivel gerar a AGM."
-            )
-
-
-    def mostrar_grafo(self):
-
-        texto = "INFORMACOES DO GRAFO\n\n"
-
-
-        if self.grafo.direcionado:
-
-            texto += "Tipo: Direcionado\n\n"
-
-        else:
-
-            texto += "Tipo: Nao direcionado\n\n"
-
-
-        texto += "Vertices:\n"
-
-
-        if self.grafo.vertices:
-
-            for id_vertice, vertice in self.grafo.vertices.items():
-
-                texto += f"- {id_vertice}"
-
-                if (
-                    vertice.latitude is not None
-                    and vertice.longitude is not None
-                ):
-
-                    texto += (
-                        f" | lat={vertice.latitude}, "
-                        f"lon={vertice.longitude}"
-                    )
-
-                texto += "\n"
-
-        else:
-
-            texto += "Nenhum vertice.\n"
-
-
-        texto += "\nArcos:\n"
-
-
-        if self.grafo.arcos:
-
-            for arco in self.grafo.arcos.values():
-
-                if self.grafo.direcionado:
-
-                    texto += (
-                        f"- {arco.id}: "
-                        f"{arco.orig} -> "
-                        f"{arco.dest} "
-                        f"(peso={arco.val})\n"
-                    )
-
-                else:
-
-                    texto += (
-                        f"- {arco.id}: "
-                        f"{arco.orig} -- "
-                        f"{arco.dest} "
-                        f"(peso={arco.val})\n"
-                    )
-
-        else:
-
-            texto += "Nenhum arco.\n"
-
-
-        messagebox.showinfo(
-            "Informacoes do grafo",
-            texto
-        )
-
-
-    # DSATUR
-    def executar_dsatur(self):
-
-        if not self.grafo.vertices:
-
-            messagebox.showerror(
-                "Erro",
-                "O grafo nao possui vertices."
-            )
-
-            return
-
-
-        dsatur = DSATUR(
-            self.grafo
-        )
-
-        cores = dsatur.executar()
-
-        self.mostrar_resultado_dsatur(
-            cores
-        )
-
-    # RESULTADO GRAFICO DO DSATUR
-    def mostrar_resultado_dsatur(
-        self,
-        cores
-    ):
-
-        janela_resultado = tk.Toplevel(
-            self.janela
-        )
-
-        janela_resultado.title(
-            "Resultado do DSATUR"
-        )
-
-        janela_resultado.geometry(
-            "1100x650"
-        )
-
-        janela_resultado.resizable(
-            False,
-            False
-        )
-
-
-        titulo = tk.Label(
-            janela_resultado,
-            text="COLORACAO DE GRAFO - DSATUR",
-            font=("Arial", 18, "bold")
-        )
-
-        titulo.pack(
-            pady=10
-        )
-
-
-        moldura_grafos = tk.Frame(
-            janela_resultado
-        )
-
-        moldura_grafos.pack(
-            fill="both",
-            expand=True,
-            padx=10,
-            pady=10
-        )
-
-        # GRAFO ORIGINAL
-        moldura_original = tk.Frame(
-            moldura_grafos
-        )
-
-        moldura_original.pack(
-            side="left",
-            padx=10
-        )
-
-
-        tk.Label(
-            moldura_original,
-            text="Grafo original",
-            font=("Arial", 14, "bold")
-        ).pack(
-            pady=5
-        )
-
-
-        canvas_original = tk.Canvas(
-            moldura_original,
-            width=500,
-            height=500,
-            bg="white",
-            bd=2,
-            relief="solid"
-        )
-
-        canvas_original.pack()
-
-        # GRAFO COLORIDO
-        moldura_colorido = tk.Frame(
-            moldura_grafos
-        )
-
-        moldura_colorido.pack(
-            side="right",
-            padx=10
-        )
-
-
-        tk.Label(
-            moldura_colorido,
-            text="Grafo colorido - DSATUR",
-            font=("Arial", 14, "bold")
-        ).pack(
-            pady=5
-        )
-
-
-        canvas_colorido = tk.Canvas(
-            moldura_colorido,
-            width=500,
-            height=500,
-            bg="white",
-            bd=2,
-            relief="solid"
-        )
-
-        canvas_colorido.pack()
-
-
-        self.desenhar_grafo(
-            canvas_original
-        )
-
-
-        self.desenhar_grafo(
-            canvas_colorido,
-            cores=cores
-        )
-
-    # CARREGAR GRAFO DE ARQUIVO
-    def carregar_grafo(self):
-
-        caminho = filedialog.askopenfilename(
-            title="Selecionar arquivo do grafo",
-            filetypes=[
-                (
-                    "Arquivos de texto",
-                    "*.txt"
-                ),
-                (
-                    "Todos os arquivos",
-                    "*.*"
-                )
-            ]
-        )
-
-
-        if not caminho:
-            return
-
-
-        direcionado = messagebox.askyesno(
-            "Tipo do grafo",
-            "O grafo do arquivo e direcionado?\n\n"
-            "Sim = grafo direcionado\n"
-            "Nao = grafo nao direcionado"
-        )
-
-
-        try:
-
-            novo_grafo = carregar_grafo_arquivo(
-                caminho,
-                direcionado=direcionado
-            )
-
-            self.grafo = novo_grafo
-
-
-            if direcionado:
-
-                tipo = "Direcionado"
-
-            else:
-
-                tipo = "Nao direcionado"
-
-
-            messagebox.showinfo(
-                "Grafo carregado",
-                "Grafo carregado com sucesso.\n\n"
-                f"Tipo: {tipo}\n"
-                f"Vertices: {len(self.grafo.vertices)}\n"
-                f"Arcos: {len(self.grafo.arcos)}"
-            )
-
-
-        except Exception as erro:
-
-            messagebox.showerror(
-                "Erro",
-                "Nao foi possivel carregar o grafo.\n\n"
-                f"{erro}"
-            )
-
-    # CARREGAR MAPA DO PARANA
-    def carregar_parana(self):
-
-        try:
-
-            self.grafo = carregar_mapa_parana()
-
-
-            messagebox.showinfo(
-                "Mapa do Parana",
-                "Mapa do Parana carregado com sucesso.\n\n"
-                f"Vertices: {len(self.grafo.vertices)}\n"
-                f"Arcos: {len(self.grafo.arcos)}"
-            )
-
-
-        except Exception as erro:
-
-            messagebox.showerror(
-                "Erro",
-                f"Nao foi possivel carregar o mapa.\n\n{erro}"
-            )
-
-    # EXECUTAR A*
-    def executar_astar(self):
-
-        if not self.grafo.vertices:
-
-            messagebox.showerror(
-                "Erro",
-                "O grafo nao possui vertices."
-            )
-
-            return
-
-        # VERIFICAR COORDENADAS
-        vertices_sem_coordenadas = []
-
-
-        for id_vertice, vertice in self.grafo.vertices.items():
-
-            if (
-                vertice.latitude is None
-                or vertice.longitude is None
-            ):
-
-                vertices_sem_coordenadas.append(
-                    id_vertice
-                )
-
-
-        if vertices_sem_coordenadas:
-
-            texto = (
-                "Nao e possivel executar o A*.\n\n"
-                "Os seguintes vertices nao possuem "
-                "latitude e longitude:\n\n"
-            )
-
-
-            for id_vertice in vertices_sem_coordenadas:
-
-                texto += (
-                    f"- {id_vertice}\n"
-                )
-
-
-            texto += (
-                "\nPara utilizar o A*, todos os vertices "
-                "devem possuir coordenadas geograficas."
-            )
-
-
-            messagebox.showerror(
-                "Coordenadas ausentes",
-                texto
-            )
-
-            return
-
-
-        vertices = list(
-            self.grafo.vertices.keys()
-        )
-
-        # JANELA DE SELECAO
-        janela_selecao = tk.Toplevel(
-            self.janela
-        )
-
-        janela_selecao.title(
-            "Executar A*"
-        )
-
-        janela_selecao.geometry(
-            "420x300"
-        )
-
-        janela_selecao.resizable(
-            False,
-            False
-        )
-
-
-        titulo = tk.Label(
-            janela_selecao,
-            text="ALGORITMO A*",
-            font=("Arial", 18, "bold")
-        )
-
-        titulo.pack(
-            pady=20
-        )
-
-
-        tk.Label(
-            janela_selecao,
-            text="Vertice de origem:",
-            font=("Arial", 11)
-        ).pack()
-
-
-        combo_origem = ttk.Combobox(
-            janela_selecao,
-            values=vertices,
-            state="readonly",
-            width=30
-        )
-
-        combo_origem.pack(
-            pady=5
-        )
-
-
-        if vertices:
-
-            combo_origem.current(
-                0
-            )
-
-
-        tk.Label(
-            janela_selecao,
-            text="Vertice de destino:",
-            font=("Arial", 11)
-        ).pack(
-            pady=(10, 0)
-        )
-
-
-        combo_destino = ttk.Combobox(
-            janela_selecao,
-            values=vertices,
-            state="readonly",
-            width=30
-        )
-
-        combo_destino.pack(
-            pady=5
-        )
-
-
-        if len(vertices) > 1:
-
-            combo_destino.current(
-                len(vertices) - 1
-            )
-
-        elif vertices:
-
-            combo_destino.current(
-                0
-            )
-
-
-        def confirmar():
-
-            origem = combo_origem.get()
-            destino = combo_destino.get()
-
-
-            if not origem or not destino:
-
-                messagebox.showerror(
-                    "Erro",
-                    "Selecione a origem e o destino.",
-                    parent=janela_selecao
-                )
-
-                return
-
-
-            if origem == destino:
-
-                messagebox.showerror(
-                    "Erro",
-                    "A origem e o destino devem ser diferentes.",
-                    parent=janela_selecao
-                )
-
-                return
-
-
-            try:
-
-                astar = AStar(
-                    self.grafo
-                )
-
-                caminho = astar.executar(
-                    origem,
-                    destino
-                )
-
-
-            except ValueError as erro:
-
-                messagebox.showerror(
-                    "Erro",
-                    str(erro),
-                    parent=janela_selecao
-                )
-
-                return
-
-
-            if caminho is None:
-
-                messagebox.showerror(
-                    "A*",
-                    "Nao foi encontrado um caminho "
-                    "entre os vertices selecionados.",
-                    parent=janela_selecao
-                )
-
-                return
-
-
-            janela_selecao.destroy()
-
-
-            self.mostrar_resultado_astar(
-                astar,
-                origem,
-                destino,
-                caminho
-            )
-
-
-        botao_executar = tk.Button(
-            janela_selecao,
-            text="Executar A*",
-            command=confirmar,
-            width=20
-        )
-
-        botao_executar.pack(
-            pady=20
-        )
-
-    # RESULTADO DO A*
-    def mostrar_resultado_astar(
-        self,
-        astar,
-        origem,
-        destino,
-        caminho
-    ):
-
-        janela_resultado = tk.Toplevel(
-            self.janela
-        )
-
-        janela_resultado.title(
-            "Resultado do A*"
-        )
-
-        janela_resultado.geometry(
-            "1200x720"
-        )
-
-        janela_resultado.resizable(
-            False,
-            False
-        )
-
-
-        titulo = tk.Label(
-            janela_resultado,
-            text="CAMINHO MINIMO - A*",
-            font=("Arial", 18, "bold")
-        )
-
-        titulo.pack(
-            pady=10
-        )
-
-        # INFORMACOES
-        moldura_info = tk.Frame(
-            janela_resultado,
-            bd=2,
-            relief="groove"
-        )
-
-        moldura_info.pack(
-            padx=20,
-            pady=5,
-            fill="x"
-        )
-
-
-        texto_caminho = (
-            " -> ".join(caminho)
-        )
-
-
-        tk.Label(
-            moldura_info,
-            text=f"Origem: {origem}",
-            font=("Arial", 11, "bold")
-        ).pack(
-            anchor="w",
-            padx=10,
-            pady=(8, 2)
-        )
-
-
-        tk.Label(
-            moldura_info,
-            text=f"Destino: {destino}",
-            font=("Arial", 11, "bold")
-        ).pack(
-            anchor="w",
-            padx=10,
-            pady=2
-        )
-
-
-        tk.Label(
-            moldura_info,
-            text=f"Caminho: {texto_caminho}",
-            font=("Arial", 11)
-        ).pack(
-            anchor="w",
-            padx=10,
-            pady=2
-        )
-
-
-        tk.Label(
-            moldura_info,
-            text=f"Custo total: {astar.custo:.2f} km",
-            font=("Arial", 11, "bold")
-        ).pack(
-            anchor="w",
-            padx=10,
-            pady=(2, 8)
-        )
-
-        # CONTEUDO
-        moldura_conteudo = tk.Frame(
-            janela_resultado
-        )
-
-        moldura_conteudo.pack(
-            fill="both",
-            expand=True,
-            padx=20,
-            pady=10
-        )
-
-        # GRAFO
-        moldura_grafo = tk.Frame(
-            moldura_conteudo
-        )
-
-        moldura_grafo.pack(
-            side="left",
-            padx=10
-        )
-
-
-        tk.Label(
-            moldura_grafo,
-            text="Grafo com caminho minimo destacado",
-            font=("Arial", 13, "bold")
-        ).pack(
-            pady=5
-        )
-
-
-        canvas = tk.Canvas(
-            moldura_grafo,
-            width=760,
-            height=480,
-            bg="white",
-            bd=2,
-            relief="solid"
-        )
-
-        canvas.pack()
-
-        # HEURISTICAS
-        moldura_heuristicas = tk.Frame(
-            moldura_conteudo,
-            bd=2,
-            relief="groove"
-        )
-
-        moldura_heuristicas.pack(
-            side="right",
-            fill="y",
-            padx=10
-        )
-
-
-        tk.Label(
-            moldura_heuristicas,
-            text="HEURISTICAS h(n)",
-            font=("Arial", 13, "bold")
-        ).pack(
-            pady=10
-        )
-
-
-        tk.Label(
-            moldura_heuristicas,
-            text=f"Destino: {destino}",
-            font=("Arial", 10)
-        ).pack(
-            pady=(0, 10)
-        )
-
-
-        texto_heuristicas = tk.Text(
-            moldura_heuristicas,
-            width=31,
-            height=23,
-            font=("Courier", 11)
-        )
-
-        texto_heuristicas.pack(
-            padx=10,
-            pady=5
-        )
-
-
-        for vertice, heuristica in astar.heuristicas.items():
-
-            linha = (
-                f"{vertice:<20} "
-                f"{heuristica:>7.2f} km\n"
-            )
-
-            texto_heuristicas.insert(
-                tk.END,
-                linha
-            )
-
-
-        texto_heuristicas.config(
-            state="disabled"
-        )
-
-
-        self.desenhar_grafo(
-            canvas,
-            caminho=caminho,
-            largura=760,
-            altura=480,
-            usar_coordenadas=True
-        )
-
-    # CALCULAR POSICOES GEOGRAFICAS
-    def calcular_posicoes_geograficas(
-        self,
-        largura,
-        altura
-    ):
-
-        vertices = list(
-            self.grafo.vertices.values()
-        )
-
-
-        if not vertices:
-            return None
-
-
-        for vertice in vertices:
-
-            if (
-                vertice.latitude is None
-                or vertice.longitude is None
-            ):
-
-                return None
-
-
-        latitudes = [
-            vertice.latitude
-            for vertice in vertices
+        # coluna da esquerda: parametros e pergunta de cada geracao
+        esquerda = tk.Frame(self.janela, padx=10, pady=10)
+        esquerda.pack(side="left", fill="y")
+
+        tk.Label(esquerda, text="PARAMETROS", font=("Arial", 13, "bold")).pack(pady=(0, 10))
+
+        self.campos = {}
+
+        parametros = [
+            ("populacao", "Tamanho da populacao (100 a 5000)", "100"),
+            ("intervalo", "Intervalo de geracao (% substituida)", "50"),
+            ("cruzamento", "Taxa de cruzamento (60 a 80%)", "70"),
+            ("mutacao", "Taxa de mutacao (0.5 a 1%)", "1"),
+            ("geracoes", "Numero de geracoes (min. 50)", "50"),
         ]
 
-        longitudes = [
-            vertice.longitude
-            for vertice in vertices
-        ]
+        for chave, texto, padrao in parametros:
 
+            tk.Label(esquerda, text=texto).pack(anchor="w")
 
-        latitude_minima = min(
-            latitudes
+            campo = tk.Entry(esquerda, width=10)
+            campo.insert(0, padrao)
+            campo.pack(anchor="w", pady=(0, 8))
+
+            self.campos[chave] = campo
+
+        tk.Label(esquerda, text="Individuos mostrados por geracao").pack(anchor="w")
+
+        self.combo_quantidade = ttk.Combobox(
+            esquerda, values=["10", "20", "Todos"], state="readonly", width=8
+        )
+        self.combo_quantidade.current(1)
+        self.combo_quantidade.pack(anchor="w", pady=(0, 10))
+
+        tk.Button(
+            esquerda, text="Iniciar AG", width=24, command=self.iniciar
+        ).pack(pady=5)
+
+        moldura = tk.LabelFrame(esquerda, text="Geracao", padx=8, pady=8)
+        moldura.pack(fill="x", pady=15)
+
+        self.label_pergunta = tk.Label(
+            moldura, text="Configure os parametros e\nclique em Iniciar AG.",
+            justify="left", anchor="nw", wraplength=210, height=4
+        )
+        self.label_pergunta.pack(anchor="w", pady=(0, 8))
+
+        self.botao_sim = tk.Button(
+            moldura, text="Sim, mostrar individuos", width=24,
+            command=lambda: self.responder(True)
+        )
+        self.botao_nao = tk.Button(
+            moldura, text="Nao", width=24,
+            command=lambda: self.responder(False)
+        )
+        self.botao_fim = tk.Button(
+            moldura, text="Rodar ate o fim sem perguntar", width=24,
+            command=self.rodar_ate_o_fim
         )
 
-        latitude_maxima = max(
-            latitudes
-        )
+        for botao in (self.botao_sim, self.botao_nao, self.botao_fim):
+            botao.pack(pady=2)
 
-        longitude_minima = min(
-            longitudes
-        )
+        self.habilitar_botoes(False)
 
-        longitude_maxima = max(
-            longitudes
-        )
+        # centro: grafo com a melhor rota destacada
+        centro = tk.Frame(self.janela, pady=10)
+        centro.pack(side="left", fill="y")
 
+        self.label_rota = tk.Label(centro, text="Melhor rota: -", font=("Arial", 11, "bold"))
+        self.label_rota.pack()
 
-        margem_x = 80
-        margem_y = 60
+        self.label_custo = tk.Label(centro, text="Custo: -", font=("Arial", 16, "bold"), fg="red")
+        self.label_custo.pack()
 
+        self.canvas = tk.Canvas(centro, width=620, height=455, bg="white", bd=1, relief="solid")
+        self.canvas.pack(pady=5)
 
-        largura_util = (
-            largura - 2 * margem_x
-        )
+        # direita: populacao de cada geracao e historico do melhor custo
+        direita = tk.Frame(self.janela, padx=10, pady=10)
+        direita.pack(side="left", fill="both", expand=True)
 
-        altura_util = (
-            altura - 2 * margem_y
-        )
+        tk.Label(direita, text="POPULACAO / HISTORICO", font=("Arial", 13, "bold")).pack()
+        tk.Label(direita, text="* = rota impossivel (usa ligacao inexistente)").pack()
 
+        self.texto = tk.Text(direita, width=50, height=32, font=("Courier", 9), wrap="word")
+        barra = tk.Scrollbar(direita, command=self.texto.yview)
+        self.texto.config(yscrollcommand=barra.set)
 
-        diferenca_longitude = (
-            longitude_maxima
-            - longitude_minima
-        )
-
-        diferenca_latitude = (
-            latitude_maxima
-            - latitude_minima
-        )
+        barra.pack(side="right", fill="y")
+        self.texto.pack(side="left", fill="both", expand=True)
 
 
-        if diferenca_longitude == 0:
+    def habilitar_botoes(self, habilitar):
 
-            diferenca_longitude = 1
+        estado = "normal" if habilitar else "disabled"
 
-
-        if diferenca_latitude == 0:
-
-            diferenca_latitude = 1
+        for botao in (self.botao_sim, self.botao_nao, self.botao_fim):
+            botao.config(state=estado)
 
 
-        posicoes = {}
+    def escrever(self, texto):
+
+        self.texto.insert(tk.END, texto + "\n")
+        self.texto.see(tk.END)
 
 
-        for id_vertice, vertice in self.grafo.vertices.items():
+    def ler_numero(self, chave, nome):
 
-            proporcao_x = (
-                (
-                    vertice.longitude
-                    - longitude_minima
-                )
-                /
-                diferenca_longitude
+        try:
+            return float(self.campos[chave].get().replace(",", "."))
+        except ValueError:
+            raise ValueError(f"Informe um numero valido em '{nome}'.")
+
+
+    # ---------------- EXECUCAO DO AG ----------------
+
+    def iniciar(self):
+
+        try:
+            populacao = self.ler_numero("populacao", "Tamanho da populacao")
+            geracoes = self.ler_numero("geracoes", "Numero de geracoes")
+
+            if populacao != int(populacao) or geracoes != int(geracoes):
+                raise ValueError("Populacao e geracoes devem ser numeros inteiros.")
+
+            # os campos estao em %, o AG trabalha com fracao (70% -> 0.70)
+            self.ag = AlgoritmoGenetico(
+                self.grafo,
+                tamanho_populacao=int(populacao),
+                intervalo_geracao=self.ler_numero("intervalo", "Intervalo de geracao") / 100,
+                taxa_cruzamento=self.ler_numero("cruzamento", "Taxa de cruzamento") / 100,
+                taxa_mutacao=self.ler_numero("mutacao", "Taxa de mutacao") / 100,
+                max_geracoes=int(geracoes),
+                deposito=DEPOSITO,
             )
 
-
-            proporcao_y = (
-                (
-                    latitude_maxima
-                    - vertice.latitude
-                )
-                /
-                diferenca_latitude
-            )
-
-
-            x = (
-                margem_x
-                + proporcao_x
-                * largura_util
-            )
-
-
-            y = (
-                margem_y
-                + proporcao_y
-                * altura_util
-            )
-
-
-            posicoes[id_vertice] = (
-                x,
-                y
-            )
-
-
-        return posicoes
-
-    # CALCULAR POSICOES CIRCULARES
-    def calcular_posicoes_circulares(
-        self,
-        largura,
-        altura
-    ):
-
-        vertices = list(
-            self.grafo.vertices.keys()
-        )
-
-        quantidade = len(
-            vertices
-        )
-
-
-        centro_x = largura / 2
-        centro_y = altura / 2
-
-        raio_grafo = min(
-            largura,
-            altura
-        ) * 0.36
-
-
-        posicoes = {}
-
-
-        for i, id_vertice in enumerate(
-            vertices
-        ):
-
-            angulo = (
-                2 * math.pi * i / quantidade
-                - math.pi / 2
-            )
-
-
-            x = (
-                centro_x
-                + raio_grafo
-                * math.cos(angulo)
-            )
-
-
-            y = (
-                centro_y
-                + raio_grafo
-                * math.sin(angulo)
-            )
-
-
-            posicoes[id_vertice] = (
-                x,
-                y
-            )
-
-
-        return posicoes
-
-    # DESENHAR GRAFO
-    def desenhar_grafo(
-        self,
-        canvas,
-        cores=None,
-        caminho=None,
-        largura=500,
-        altura=500,
-        usar_coordenadas=False
-    ):
-
-        vertices = list(
-            self.grafo.vertices.keys()
-        )
-
-
-        if not vertices:
+        except ValueError as erro:
+            messagebox.showerror("Parametros invalidos", str(erro))
             return
 
+        self.ag.gerar_populacao()
 
-        raio_vertice = 22
+        self.texto.delete("1.0", tk.END)
+        self.escrever("Populacao inicial gerada aleatoriamente.\n")
 
-        # POSICOES DOS VERTICES
-        posicoes = None
+        self.atualizar_melhor()
+        self.perguntar_geracao()
 
 
-        if usar_coordenadas:
+    def perguntar_geracao(self):
 
-            posicoes = (
-                self.calcular_posicoes_geograficas(
-                    largura,
-                    altura
+        # criterio de parada: numero maximo de geracoes
+        if self.ag.geracao >= self.ag.max_geracoes:
+            self.fim_das_geracoes()
+            return
+
+        # no inicio de cada geracao pergunta se quer ver os individuos
+        self.label_pergunta.config(
+            text=f"Inicio da geracao {self.ag.geracao + 1} de {self.ag.max_geracoes}.\n\n"
+                 "Deseja ver os individuos da populacao?"
+        )
+        self.habilitar_botoes(True)
+
+
+    def responder(self, mostrar):
+
+        self.habilitar_botoes(False)
+
+        if mostrar:
+            quantidade = self.combo_quantidade.get()
+            quantidade = None if quantidade == "Todos" else int(quantidade)
+
+            self.escrever(f"\n--- POPULACAO NO INICIO DA GERACAO {self.ag.geracao + 1} ---")
+            self.escrever(self.ag.texto_populacao(quantidade))
+
+        self.executar_geracao()
+        self.perguntar_geracao()
+
+
+    def rodar_ate_o_fim(self):
+
+        self.habilitar_botoes(False)
+
+        while self.ag.geracao < self.ag.max_geracoes:
+            self.executar_geracao()
+
+        self.fim_das_geracoes()
+
+
+    def executar_geracao(self):
+
+        self.ag.nova_geracao()
+
+        melhor = self.ag.obter_melhor_individuo()
+        self.escrever(f"Geracao {self.ag.geracao:3}: melhor custo = {melhor.custo}")
+
+        self.atualizar_melhor()
+
+
+    def fim_das_geracoes(self):
+
+        self.label_pergunta.config(text=f"{self.ag.max_geracoes} geracoes concluidas.")
+
+        continuar = messagebox.askyesno(
+            "Criterio de parada",
+            f"O AG chegou a {self.ag.max_geracoes} geracoes.\n\n"
+            "Deseja continuar por mais 20 geracoes?"
+        )
+
+        if continuar:
+            self.ag.max_geracoes += 20
+            self.perguntar_geracao()
+        else:
+            self.mostrar_resultado()
+
+
+    def mostrar_resultado(self):
+
+        melhor = self.ag.obter_melhor_individuo()
+
+        if self.ag.validar_rota(melhor.rota):
+            situacao = "Rota valida: visita todas as cidades uma vez e volta ao deposito."
+        else:
+            situacao = "Rota INVALIDA: ainda usa ligacao inexistente. Rode mais geracoes."
+
+        self.desenhar_grafo(melhor.rota)
+        self.label_rota.config(text="MELHOR ROTA: " + " -> ".join(str(c) for c in melhor.rota))
+        self.label_custo.config(text=f"CUSTO TOTAL: {melhor.custo}")
+        self.label_pergunta.config(text="Execucao finalizada.")
+
+        self.escrever(f"\n=== RESULTADO FINAL ({self.ag.geracao} geracoes) ===")
+        self.escrever(f"Rota: {melhor.texto_rota()}")
+        self.escrever(f"Custo: {melhor.custo}")
+        self.escrever(situacao)
+
+        messagebox.showinfo(
+            "Resultado",
+            f"Melhor rota encontrada:\n{melhor.texto_rota()}\n\n"
+            f"Custo: {melhor.custo}\n\n{situacao}"
+        )
+
+
+    def atualizar_melhor(self):
+
+        melhor = self.ag.obter_melhor_individuo()
+
+        self.label_rota.config(text=f"Melhor rota da geracao {self.ag.geracao}: {melhor.texto_rota()}")
+        self.label_custo.config(text=f"Custo: {melhor.custo}")
+
+        self.desenhar_grafo(melhor.rota)
+
+
+    # ---------------- DESENHO DO GRAFO ----------------
+
+    def desenhar_grafo(self, rota=None):
+
+        canvas = self.canvas
+        canvas.delete("all")
+
+        vertices = self.grafo.vertices
+
+        # pares de cidades vizinhas na rota (sem sentido: 1-2 e 2-1 sao iguais)
+        ligacoes_rota = set()
+
+        if rota:
+            for i in range(len(rota) - 1):
+                ligacoes_rota.add(frozenset((rota[i], rota[i + 1])))
+
+        # ligacoes da rota que nao existem no grafo: tracejado laranja
+        for ligacao in ligacoes_rota:
+
+            a, b = tuple(ligacao)
+
+            if not self.grafo.existe_arco(a, b):
+                canvas.create_line(
+                    vertices[a].x, vertices[a].y, vertices[b].x, vertices[b].y,
+                    fill="orange", width=2, dash=(6, 4)
                 )
-            )
 
-
-        if posicoes is None:
-
-            posicoes = (
-                self.calcular_posicoes_circulares(
-                    largura,
-                    altura
-                )
-            )
-
-        # ARCOS DO CAMINHO A*
-        arcos_caminho = set()
-
-
-        if caminho is not None:
-
-            for i in range(
-                len(caminho) - 1
-            ):
-
-                origem = caminho[i]
-                destino = caminho[i + 1]
-
-
-                if self.grafo.direcionado:
-
-                    arcos_caminho.add(
-                        (
-                            origem,
-                            destino
-                        )
-                    )
-
-                else:
-
-                    arcos_caminho.add(
-                        frozenset(
-                            [
-                                origem,
-                                destino
-                            ]
-                        )
-                    )
-
-        # DESENHAR ARCOS
+        # arestas do grafo: as que fazem parte da rota ficam em vermelho
         for arco in self.grafo.arcos.values():
 
-            x1, y1 = posicoes[
-                arco.orig
-            ]
+            x1, y1 = vertices[arco.orig].x, vertices[arco.orig].y
+            x2, y2 = vertices[arco.dest].x, vertices[arco.dest].y
 
-            x2, y2 = posicoes[
-                arco.dest
-            ]
+            na_rota = frozenset((arco.orig, arco.dest)) in ligacoes_rota
 
+            cor = "red" if na_rota else "#9aa5b1"
+            canvas.create_line(x1, y1, x2, y2, fill=cor, width=4 if na_rota else 1.5)
 
-            if self.grafo.direcionado:
+            t = POSICAO_PESO.get((arco.orig, arco.dest), 0.5)
+            xp = x1 + (x2 - x1) * t
+            yp = y1 + (y2 - y1) * t
 
-                chave_arco = (
-                    arco.orig,
-                    arco.dest
-                )
-
-            else:
-
-                chave_arco = frozenset(
-                    [
-                        arco.orig,
-                        arco.dest
-                    ]
-                )
-
-
-            if (
-                caminho is not None
-                and chave_arco in arcos_caminho
-            ):
-
-                cor_arco = "red"
-                largura_arco = 5
-
-            else:
-
-                cor_arco = "black"
-                largura_arco = 2
-
-            # GRAFO DIRECIONADO
-            if self.grafo.direcionado:
-
-                dx = x2 - x1
-                dy = y2 - y1
-
-                distancia = math.sqrt(
-                    dx ** 2 + dy ** 2
-                )
-
-
-                if distancia > 0:
-
-                    deslocamento_x = (
-                        raio_vertice
-                        * dx
-                        / distancia
-                    )
-
-                    deslocamento_y = (
-                        raio_vertice
-                        * dy
-                        / distancia
-                    )
-
-
-                    inicio_x = (
-                        x1 + deslocamento_x
-                    )
-
-                    inicio_y = (
-                        y1 + deslocamento_y
-                    )
-
-                    fim_x = (
-                        x2 - deslocamento_x
-                    )
-
-                    fim_y = (
-                        y2 - deslocamento_y
-                    )
-
-                else:
-
-                    inicio_x = x1
-                    inicio_y = y1
-                    fim_x = x2
-                    fim_y = y2
-
-
-                canvas.create_line(
-                    inicio_x,
-                    inicio_y,
-                    fim_x,
-                    fim_y,
-                    width=largura_arco,
-                    fill=cor_arco,
-                    arrow=tk.LAST,
-                    arrowshape=(12, 15, 5)
-                )
-
-
-            # GRAFO NAO DIRECIONADO
-            else:
-
-                canvas.create_line(
-                    x1,
-                    y1,
-                    x2,
-                    y2,
-                    width=largura_arco,
-                    fill=cor_arco
-                )
-
-            # PESO DO ARCO
-            meio_x = (
-                x1 + x2
-            ) / 2
-
-            meio_y = (
-                y1 + y2
-            ) / 2
-
-
-            canvas.create_rectangle(
-                meio_x - 20,
-                meio_y - 10,
-                meio_x + 20,
-                meio_y + 10,
-                fill="white",
-                outline=""
-            )
-
-
+            canvas.create_rectangle(xp - 11, yp - 8, xp + 11, yp + 8, fill="white", outline="")
             canvas.create_text(
-                meio_x,
-                meio_y,
-                text=str(arco.val),
-                fill=cor_arco,
-                font=("Arial", 9, "bold")
+                xp, yp, text=str(arco.val),
+                fill="red" if na_rota else "black", font=("Arial", 9, "bold")
             )
 
-        # PALETA DO DSATUR
-        paleta = [
-            "#ff6b6b",
-            "#4dabf7",
-            "#69db7c",
-            "#ffd43b",
-            "#b197fc",
-            "#ffa94d",
-            "#66d9e8",
-            "#f783ac",
-            "#a9e34b",
-            "#ced4da"
-        ]
+        # vertices (o deposito fica em rosa, como no enunciado)
+        for vertice in vertices.values():
 
-        # DESENHAR VERTICES
-        for id_vertice in vertices:
-
-            x, y = posicoes[
-                id_vertice
-            ]
-
-
-            cor_vertice = "white"
-
-
-            if cores is not None:
-
-                numero_cor = cores[
-                    id_vertice
-                ]
-
-                indice_cor = (
-                    numero_cor - 1
-                ) % len(paleta)
-
-                cor_vertice = paleta[
-                    indice_cor
-                ]
-
-
-            contorno = "black"
-            largura_contorno = 2
-
-
-            if (
-                caminho is not None
-                and id_vertice in caminho
-            ):
-
-                contorno = "red"
-                largura_contorno = 4
-
+            cor = "#f4b6b6" if vertice.id == DEPOSITO else "white"
 
             canvas.create_oval(
-                x - raio_vertice,
-                y - raio_vertice,
-                x + raio_vertice,
-                y + raio_vertice,
-                fill=cor_vertice,
-                outline=contorno,
-                width=largura_contorno
+                vertice.x - RAIO_VERTICE, vertice.y - RAIO_VERTICE,
+                vertice.x + RAIO_VERTICE, vertice.y + RAIO_VERTICE,
+                fill=cor, outline="#1f4e79", width=2
             )
+            canvas.create_text(vertice.x, vertice.y, text=str(vertice.id), font=("Arial", 10, "bold"))
 
-            # ID DO VERTICE
-            if usar_coordenadas:
-
-                canvas.create_text(
-                    x,
-                    y - raio_vertice - 9,
-                    text=str(id_vertice),
-                    font=("Arial", 9, "bold")
-                )
-
-            else:
-
-                canvas.create_text(
-                    x,
-                    y,
-                    text=str(id_vertice),
-                    font=("Arial", 9, "bold")
-                )
+        canvas.create_text(
+            10, 445, anchor="w", font=("Arial", 8),
+            text="vermelho = melhor rota   |   laranja tracejado = ligacao inexistente   |   rosa = deposito"
+        )
 
 
-    # SAIR
-    def sair(self):
-
-        self.janela.destroy()
-
-    # INICIAR INTERFACE
     def executar(self):
 
         self.janela.mainloop()

@@ -1,10 +1,10 @@
 class Vertice:
 
-    def __init__(self, id, latitude=None, longitude=None):
+    def __init__(self, id, x=0, y=0):
 
         self.id = id
-        self.latitude = latitude
-        self.longitude = longitude
+        self.x = x  # posicao do vertice no desenho
+        self.y = y
 
 
     def __str__(self):
